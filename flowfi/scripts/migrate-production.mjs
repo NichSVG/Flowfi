@@ -57,7 +57,7 @@ if (!existsSync(envFile)) {
 }
 
 const env = parseEnv(readFileSync(envFile, "utf8"));
-const directUrl = env.DIRECT_URL || env.DATABASE_URL;
+const directUrl = env.DATABASE_URL || env.PRISMA_DATABASE_URL || env.DIRECT_URL;
 
 if (isPlaceholder(directUrl)) {
   console.error(

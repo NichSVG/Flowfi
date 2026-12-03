@@ -11,7 +11,12 @@ export default defineConfig({
   },
   engine: "classic",
   datasource: {
-    // Migrations should use a direct connection when the app uses a pooled URL.
-    url: process.env.DIRECT_URL ?? process.env.DATABASE_URL ?? "",
+    // Prisma Postgres sets DATABASE_URL to the direct URL and
+    // DATABASE_URL_POOLED to the pooled URL used by the app at runtime.
+    url:
+      process.env.DATABASE_URL ??
+      process.env.PRISMA_DATABASE_URL ??
+      process.env.DIRECT_URL ??
+      "",
   },
 });
