@@ -192,7 +192,7 @@ export default function RegisterPage() {
           </button>
         </form>
 
-        {googleAvailable && process.env.NEXT_PUBLIC_GOOGLE_ENABLED !== "false" && (
+        {googleAvailable && (
           <>
             <div className="my-6 flex items-center gap-3">
               <div className="h-px flex-1 bg-border" />
