@@ -30,6 +30,16 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["@prisma/client", ".prisma"],
+  outputFileTracingIncludes: {
+    "/api/**/*": [
+      "./src/generated/prisma/**/*",
+      "./node_modules/.prisma/client/**/*",
+    ],
+    "/**/*": [
+      "./src/generated/prisma/**/*",
+      "./node_modules/.prisma/client/**/*",
+    ],
+  },
   poweredByHeader: false,
   async headers() {
     return [
