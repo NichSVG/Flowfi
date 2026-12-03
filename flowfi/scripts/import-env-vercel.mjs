@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENV_FILE = resolve(ROOT, ".env.production");
 const dryRun = process.argv.includes("--dry-run");
+const skipDatabase = process.argv.includes("--skip-database");
 
 const REQUIRED_KEYS = [
   "DATABASE_URL",
@@ -101,7 +102,11 @@ for (const key of Object.keys(env)) {
   }
 }
 
-for (const key of REQUIRED_KEYS) {
+const requiredKeys = REQUIRED_KEYS.filter(
+  (key) => !(skipDatabase && key === "DATABASE_URL")
+);
+
+for (const key of requiredKeys) {
   if (isPlaceholder(env[key])) {
     errors.push(`Missing or placeholder value for required key: ${key}`);
   }
@@ -117,7 +122,7 @@ if (env.NEXT_PUBLIC_GOOGLE_ENABLED === "true") {
   }
 }
 
-if (isPlaceholder(env.DIRECT_URL)) {
+if (!skipDatabase && isPlaceholder(env.DIRECT_URL)) {
   warnings.push(
     "DIRECT_URL is not set. Prisma migrations will fall back to DATABASE_URL; this only works reliably with a direct (non-pooled) connection."
   );
@@ -147,6 +152,9 @@ if (errors.length > 0) {
 }
 
 const keysToImport = [...REQUIRED_KEYS, ...OPTIONAL_KEYS].filter((key) => {
+  if (skipDatabase && (key === "DATABASE_URL" || key === "DIRECT_URL")) {
+    return false;
+  }
   const value = env[key];
   if (value === undefined) return false;
   if (isPlaceholder(value)) return false;
@@ -156,6 +164,12 @@ const keysToImport = [...REQUIRED_KEYS, ...OPTIONAL_KEYS].filter((key) => {
 if (keysToImport.length === 0) {
   console.error("No importable environment variables found.");
   process.exit(1);
+}
+
+if (skipDatabase) {
+  console.log(
+    "Skipping DATABASE_URL/DIRECT_URL (managed by the Vercel Prisma Postgres integration).\n"
+  );
 }
 
 console.log(
