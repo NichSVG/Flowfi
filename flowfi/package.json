@@ -12,7 +12,8 @@
     "lint": "next lint",
     "postinstall": "prisma generate",
     "vercel:env": "node scripts/import-env-vercel.mjs",
-    "vercel:env:dry": "node scripts/import-env-vercel.mjs --dry-run"
+    "vercel:env:dry": "node scripts/import-env-vercel.mjs --dry-run",
+    "vercel:migrate": "node scripts/migrate-production.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.9.0",
