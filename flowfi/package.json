@@ -11,13 +11,13 @@
     "start": "next start",
     "lint": "next lint",
     "postinstall": "prisma generate",
-    "postbuild": "node scripts/copy-prisma-engine.mjs",
-    "vercel-build": "prisma migrate deploy && npm run build",
+    "vercel-build": "prisma migrate deploy && next build",
     "vercel:env": "node scripts/import-env-vercel.mjs",
     "vercel:env:dry": "node scripts/import-env-vercel.mjs --dry-run",
     "vercel:migrate": "node scripts/migrate-production.mjs"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "^6.19.3",
     "@prisma/client": "^6.9.0",
     "bcryptjs": "^3.0.2",
     "clsx": "^2.1.1",
