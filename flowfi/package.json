@@ -11,7 +11,8 @@
     "start": "next start",
     "lint": "next lint",
     "postinstall": "prisma generate",
-    "vercel-build": "prisma migrate deploy && next build",
+    "postbuild": "node scripts/copy-prisma-engine.mjs",
+    "vercel-build": "prisma migrate deploy && npm run build",
     "vercel:env": "node scripts/import-env-vercel.mjs",
     "vercel:env:dry": "node scripts/import-env-vercel.mjs --dry-run",
     "vercel:migrate": "node scripts/migrate-production.mjs"
