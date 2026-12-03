@@ -17,6 +17,7 @@ export async function GET() {
       preferences: preferences || {
         dashboardWidgets: ["streak", "xp", "challenges", "insights", "health_score"],
         reminderEnabled: true,
+        aiEnabled: true,
       },
     });
   } catch (error) {
@@ -33,7 +34,7 @@ export async function PUT(req: Request) {
     }
 
     const body = await req.json();
-    const { dashboardWidgets, reminderEnabled } = body;
+    const { dashboardWidgets, reminderEnabled, aiEnabled } = body;
 
     const preferences = await prisma.userPreference.upsert({
       where: { userId: session.user.id },
@@ -41,10 +42,12 @@ export async function PUT(req: Request) {
         userId: session.user.id,
         dashboardWidgets,
         reminderEnabled,
+        aiEnabled: aiEnabled !== false,
       },
       update: {
-        dashboardWidgets,
-        reminderEnabled,
+        ...(dashboardWidgets !== undefined && { dashboardWidgets }),
+        ...(reminderEnabled !== undefined && { reminderEnabled }),
+        ...(aiEnabled !== undefined && { aiEnabled: aiEnabled === true }),
       },
     });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { User, Mail, Lock, Bell, Moon, Sun, Save, Trash2, DollarSign } from "lucide-react";
+import { User, Mail, Lock, Bell, Moon, Sun, Save, Trash2, DollarSign, Sparkles } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,8 @@ export default function ProfilePage() {
   const [passwordError, setPasswordError] = useState("");
   const [passwordSuccess, setPasswordSuccess] = useState("");
   const [changingPassword, setChangingPassword] = useState(false);
+  const [aiEnabled, setAiEnabled] = useState(true);
+  const [savingAi, setSavingAi] = useState(false);
 
   useEffect(() => {
     fetchUserData();
@@ -32,12 +34,19 @@ export default function ProfilePage() {
 
   async function fetchUserData() {
     try {
-      const res = await fetch("/api/user/profile");
+      const [res, preferencesRes] = await Promise.all([
+        fetch("/api/user/profile"),
+        fetch("/api/user/preferences"),
+      ]);
       if (res.ok) {
         const data = await res.json();
         setName(data.name || "");
         setEmail(data.email || "");
         setCurrency(data.currency || "IDR");
+      }
+      if (preferencesRes.ok) {
+        const data = await preferencesRes.json();
+        setAiEnabled(data.preferences?.aiEnabled !== false);
       }
     } catch (error) {
       console.error("Failed to fetch user data:", error);
@@ -45,6 +54,23 @@ export default function ProfilePage() {
       setLoading(false);
     }
   }
+
+  const handleToggleAi = async () => {
+    const next = !aiEnabled;
+    setSavingAi(true);
+    try {
+      const res = await fetch("/api/user/preferences", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ aiEnabled: next }),
+      });
+      if (res.ok) setAiEnabled(next);
+    } catch (error) {
+      console.error("Failed to update AI preference:", error);
+    } finally {
+      setSavingAi(false);
+    }
+  };
 
   const handleChangePassword = async () => {
     setPasswordError("");
@@ -305,6 +331,40 @@ export default function ProfilePage() {
                   </div>
                 </div>
               </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card variant="bordered">
+          <CardHeader>
+            <CardTitle>AI Assistant</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="rounded-lg border border-border p-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3">
+                  <Sparkles className="h-5 w-5 text-muted-foreground" />
+                  <div>
+                    <p className="font-medium">Money Assistant</p>
+                    <p className="text-sm text-muted-foreground">
+                      Allow grounded answers about your financial data
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  variant={aiEnabled ? "primary" : "outline"}
+                  size="sm"
+                  onClick={handleToggleAi}
+                  disabled={savingAi}
+                >
+                  {aiEnabled ? "Enabled" : "Disabled"}
+                </Button>
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground">
+                When enabled, aggregated summaries and a small set of recent
+                transactions may be sent to the configured AI provider. You can
+                disable this at any time.
+              </p>
             </div>
           </CardContent>
         </Card>

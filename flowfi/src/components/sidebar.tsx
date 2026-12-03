@@ -15,6 +15,8 @@ import {
   Moon,
   Menu,
   X,
+  Wallet,
+  Users,
 } from "lucide-react";
 import { useState } from "react";
 import { useTheme } from "./theme-provider";
@@ -23,8 +25,10 @@ import { cn } from "@/lib/utils";
 const navigation = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "Transactions", href: "/transactions", icon: ArrowLeftRight },
+  { name: "Accounts", href: "/accounts", icon: Wallet },
   { name: "Budgets", href: "/budgets", icon: PiggyBank },
   { name: "Goals", href: "/goals", icon: Target },
+  { name: "Household", href: "/household", icon: Users },
   { name: "Analytics", href: "/analytics", icon: BarChart3 },
   { name: "Profile", href: "/profile", icon: User },
 ];

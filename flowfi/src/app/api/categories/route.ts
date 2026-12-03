@@ -138,6 +138,25 @@ export async function POST(req: Request) {
 
     const trimmedName = name.trim();
 
+    if (parentId) {
+      const parent = await prisma.category.findFirst({
+        where: {
+          id: parentId,
+          OR: [
+            { userId: session.user.id },
+            { isDefault: true, userId: null },
+          ],
+        },
+        select: { id: true },
+      });
+      if (!parent) {
+        return NextResponse.json(
+          { error: "Invalid parent category" },
+          { status: 400 }
+        );
+      }
+    }
+
     const existing = await prisma.category.findFirst({
       where: {
         name: { equals: trimmedName, mode: "insensitive" },

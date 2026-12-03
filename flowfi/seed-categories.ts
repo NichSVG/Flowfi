@@ -14,7 +14,12 @@ async function main() {
   
   console.log('Cleared all data');
   
-  const hashedPassword = await bcrypt.hash('password123', 12);
+  const demoPassword = process.env.DEMO_PASSWORD;
+  if (!demoPassword || demoPassword.length < 8) {
+    throw new Error('Set DEMO_PASSWORD (min 8 chars) before seeding the demo account');
+  }
+
+  const hashedPassword = await bcrypt.hash(demoPassword, 12);
   
   const demoUser = await prisma.user.create({
     data: {
@@ -178,7 +183,6 @@ async function main() {
   
   console.log('Created demo goals');
   console.log('Demo account seeded successfully!');
-  console.log('Login with: demo@flowfi.com / password123');
   
   await prisma.$disconnect();
 }

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { addXp, checkAchievements, XP_REWARDS, ensureUserStats } from "@/lib/gamification";
+import { parsePositiveAmount, parseDate } from "@/lib/security";
+import { getMembership } from "@/lib/access";
 
 export async function GET(req: Request) {
   try {
@@ -41,17 +43,37 @@ export async function GET(req: Request) {
       targetDate = new Date();
     }
 
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { activeHouseholdId: true },
+    });
+    const activeHouseholdId = user?.activeHouseholdId || null;
+
     const budgets = await prisma.budget.findMany({
-      where: { userId },
+      where: {
+        OR: [
+          { userId },
+          ...(activeHouseholdId ? [{ householdId: activeHouseholdId }] : []),
+        ],
+      },
       include: { category: true },
       orderBy: { createdAt: "desc" },
     });
+
+    let categoryOwnerIds = [userId];
+    if (activeHouseholdId) {
+      const members = await prisma.householdMember.findMany({
+        where: { householdId: activeHouseholdId },
+        select: { userId: true },
+      });
+      categoryOwnerIds = members.map((member) => member.userId);
+    }
 
     // Get all categories to build parent-child relationships
     const allCategories = await prisma.category.findMany({
       where: {
         OR: [
-          { userId },
+          { userId: { in: categoryOwnerIds } },
           { isDefault: true },
         ],
       },
@@ -93,10 +115,16 @@ export async function GET(req: Request) {
           .map(c => c.id);
         const allCategoryIds = [budgetCategoryId, ...subcategoryIds];
 
-        // Query transactions for the budget category AND all its subcategories
+        // Query transactions for the budget category AND all its subcategories.
+        // Shared budgets aggregate the whole household; personal budgets stay personal.
         const result = await prisma.transaction.aggregate({
           where: {
-            userId,
+            ...(budget.householdId
+              ? {
+                  householdId: budget.householdId,
+                  visibility: "household",
+                }
+              : { userId }),
             categoryId: { in: allCategoryIds },
             type: "expense",
             date: {
@@ -145,22 +173,64 @@ export async function POST(req: Request) {
 
     const userId = session.user.id;
     const body = await req.json();
-    const { amount, period, categoryId, startDate } = body;
+    const { amount, period, categoryId, startDate, householdId } = body;
 
-    if (!amount || !categoryId) {
+    const parsedAmount = parsePositiveAmount(amount);
+    if (parsedAmount === null) {
       return NextResponse.json(
-        { error: "Amount and category are required" },
+        { error: "A valid positive amount is required" },
         { status: 400 }
       );
     }
 
+    if (typeof categoryId !== "string" || !categoryId) {
+      return NextResponse.json(
+        { error: "Category is required" },
+        { status: 400 }
+      );
+    }
+
+    let resolvedHouseholdId: string | null = null;
+    if (typeof householdId === "string" && householdId) {
+      const membership = await getMembership(userId, householdId);
+      if (!membership) {
+        return NextResponse.json({ error: "Invalid household" }, { status: 403 });
+      }
+      resolvedHouseholdId = householdId;
+    }
+
+    let categoryOwnerIds = [userId];
+    if (resolvedHouseholdId) {
+      const members = await prisma.householdMember.findMany({
+        where: { householdId: resolvedHouseholdId },
+        select: { userId: true },
+      });
+      categoryOwnerIds = members.map((member) => member.userId);
+    }
+
+    const category = await prisma.category.findFirst({
+      where: {
+        id: categoryId,
+        OR: [
+          { userId: { in: categoryOwnerIds } },
+          { isDefault: true, userId: null },
+        ],
+      },
+      select: { id: true },
+    });
+
+    if (!category) {
+      return NextResponse.json({ error: "Invalid category" }, { status: 400 });
+    }
+
     const budget = await prisma.budget.create({
       data: {
-        amount: parseFloat(amount),
+        amount: parsedAmount,
         period: period || "monthly",
-        startDate: startDate ? new Date(startDate) : new Date(),
+        startDate: parseDate(startDate) ?? new Date(),
         userId,
         categoryId,
+        householdId: resolvedHouseholdId,
       },
       include: { category: true },
     });

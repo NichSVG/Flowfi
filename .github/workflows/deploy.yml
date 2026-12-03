@@ -55,6 +55,9 @@ jobs:
 
             npx prisma generate
 
+            # Baseline the pre-existing database once; safe to re-run.
+            npx prisma migrate resolve --applied 20261128000000_baseline || true
+
             npx prisma migrate deploy
 
             npm run build

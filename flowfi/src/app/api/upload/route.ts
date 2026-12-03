@@ -386,6 +386,25 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "No files provided" }, { status: 400 });
     }
 
+    const MAX_FILES = 10;
+    const MAX_FILE_SIZE = 10 * 1024 * 1024;
+
+    if (files.length > MAX_FILES) {
+      return NextResponse.json(
+        { error: `Too many files. Maximum is ${MAX_FILES}.` },
+        { status: 400 }
+      );
+    }
+
+    for (const file of files) {
+      if (file.size > MAX_FILE_SIZE) {
+        return NextResponse.json(
+          { error: `${file.name}: File exceeds the 10MB limit` },
+          { status: 400 }
+        );
+      }
+    }
+
     const allCategories = await prisma.category.findMany({
       where: {
         OR: [
@@ -486,7 +505,7 @@ export async function POST(req: Request) {
   } catch (error) {
     console.error("Error uploading statement:", error);
     return NextResponse.json(
-      { error: "Internal server error", details: error instanceof Error ? error.message : String(error) },
+      { error: "Internal server error" },
       { status: 500 }
     );
   }

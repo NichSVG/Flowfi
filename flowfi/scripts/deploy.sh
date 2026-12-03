@@ -18,6 +18,8 @@ echo "Generating Prisma client..."
 npx prisma generate
 
 echo "Running database migrations..."
+# Baseline the pre-existing database once; safe to re-run.
+npx prisma migrate resolve --applied 20261128000000_baseline || true
 npx prisma migrate deploy
 
 echo "Building Next.js..."

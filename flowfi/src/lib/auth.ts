@@ -4,9 +4,10 @@ import Google from "next-auth/providers/google";
 import bcrypt from "bcryptjs";
 import { prisma } from "./prisma";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "./categories";
+import { rateLimit } from "./security";
 
 const googleProvider = process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET
-  ? Google({ clientId: process.env.AUTH_GOOGLE_ID, clientSecret: process.env.AUTH_GOOGLE_SECRET, checks: [] })
+  ? Google({ clientId: process.env.AUTH_GOOGLE_ID, clientSecret: process.env.AUTH_GOOGLE_SECRET })
   : null;
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -24,8 +25,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return null;
         }
 
-        const email = credentials.email as string;
+        const email = (credentials.email as string).trim().toLowerCase();
         const password = credentials.password as string;
+
+        // Throttle brute-force attempts per account.
+        if (!rateLimit(`login:${email}`, 10, 10 * 60 * 1000).ok) {
+          return null;
+        }
 
         const user = await prisma.user.findUnique({
           where: { email },

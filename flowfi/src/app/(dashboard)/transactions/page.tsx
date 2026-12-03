@@ -40,13 +40,32 @@ interface Transaction {
   date: string;
   paymentMethod: string | null;
   categoryId: string;
+  walletId?: string | null;
+  householdId?: string | null;
+  visibility?: string;
+  paidByUserId?: string | null;
   category: { name: string; color: string | null } | null;
+  wallet?: { id: string; name: string; color: string | null } | null;
+}
+
+interface WalletOption {
+  id: string;
+  name: string;
+  color: string | null;
+}
+
+interface HouseholdOption {
+  id: string;
+  name: string;
+  role: string;
 }
 
 export default function TransactionsPage() {
   const { format } = useCurrency();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [wallets, setWallets] = useState<WalletOption[]>([]);
+  const [households, setHouseholds] = useState<HouseholdOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
@@ -90,6 +109,9 @@ export default function TransactionsPage() {
     date: new Date().toISOString().split("T")[0],
     paymentMethod: "Credit Card",
     notes: "",
+    walletId: "",
+    householdId: "",
+    visibility: "household",
   });
 
   const [newCategory, setNewCategory] = useState({
@@ -143,9 +165,11 @@ export default function TransactionsPage() {
 
   async function fetchData() {
     try {
-      const [transRes, catRes] = await Promise.all([
+      const [transRes, catRes, walletsRes, householdsRes] = await Promise.all([
         fetch("/api/transactions"),
         fetch("/api/categories?flat=true"),
+        fetch("/api/wallets"),
+        fetch("/api/households"),
       ]);
 
       if (transRes.ok) {
@@ -156,6 +180,31 @@ export default function TransactionsPage() {
       if (catRes.ok) {
         const data = await catRes.json();
         setCategories(Array.isArray(data) ? data : []);
+      }
+
+      if (walletsRes.ok) {
+        const data = await walletsRes.json();
+        const walletList = Array.isArray(data.wallets)
+          ? data.wallets.filter((wallet: { isArchived?: boolean }) => !wallet.isArchived)
+          : [];
+        setWallets(walletList);
+        setFormData((current) =>
+          current.walletId || walletList.length === 0
+            ? current
+            : { ...current, walletId: walletList[0].id }
+        );
+      }
+
+      if (householdsRes.ok) {
+        const data = await householdsRes.json();
+        const list = Array.isArray(data.households) ? data.households : [];
+        setHouseholds(
+          list.map((membership: { household: { id: string; name: string }; role: string }) => ({
+            id: membership.household.id,
+            name: membership.household.name,
+            role: membership.role,
+          }))
+        );
       }
     } catch (error) {
       console.error("Failed to fetch data:", error);
@@ -384,6 +433,8 @@ export default function TransactionsPage() {
         body: JSON.stringify({
           ...formData,
           amount: parseFloat(formData.amount),
+          householdId: formData.householdId || null,
+          visibility: formData.visibility,
         }),
       });
 
@@ -409,6 +460,8 @@ export default function TransactionsPage() {
         body: JSON.stringify({
           ...formData,
           amount: parseFloat(formData.amount),
+          householdId: formData.householdId || null,
+          visibility: formData.visibility,
         }),
       });
 
@@ -546,6 +599,9 @@ export default function TransactionsPage() {
       date: new Date().toISOString().split("T")[0],
       paymentMethod: "Credit Card",
       notes: "",
+      walletId: wallets[0]?.id || "",
+      householdId: "",
+      visibility: "household",
     });
   };
 
@@ -559,6 +615,9 @@ export default function TransactionsPage() {
       date: new Date(transaction.date).toISOString().split("T")[0],
       paymentMethod: transaction.paymentMethod || "Credit Card",
       notes: "",
+      walletId: transaction.walletId || wallets[0]?.id || "",
+      householdId: transaction.householdId || "",
+      visibility: transaction.visibility || "household",
     });
   };
 
@@ -835,7 +894,10 @@ export default function TransactionsPage() {
                             style={{ backgroundColor: transaction.category?.color || "#6b7280" }}
                           />
                           <span className="truncate">
-                            {transaction.category?.name || "Uncategorized"} • {new Date(transaction.date).toLocaleDateString()}
+                            {transaction.category?.name || "Uncategorized"} •{" "}
+                            {new Date(transaction.date).toLocaleDateString()}
+                            {transaction.wallet?.name ? ` • ${transaction.wallet.name}` : ""}
+                            {transaction.householdId ? " • Shared" : ""}
                             {transaction.paymentMethod && ` • ${transaction.paymentMethod}`}
                           </span>
                         </div>
@@ -1116,6 +1178,47 @@ export default function TransactionsPage() {
                   <option value="Other">Other</option>
                 </select>
               </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-medium">Account</label>
+                <select
+                  value={formData.walletId}
+                  onChange={(e) =>
+                    setFormData({ ...formData, walletId: e.target.value })
+                  }
+                  className="w-full rounded-lg border border-border bg-background px-4 py-2.5 text-sm focus:border-primary focus:outline-none"
+                >
+                  {wallets.map((wallet) => (
+                    <option key={wallet.id} value={wallet.id}>
+                      {wallet.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {households.length > 0 && (
+                <div>
+                  <label className="mb-2 block text-sm font-medium">Visibility</label>
+                  <select
+                    value={formData.householdId}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        householdId: e.target.value,
+                        visibility: e.target.value ? "household" : "private",
+                      })
+                    }
+                    className="w-full rounded-lg border border-border bg-background px-4 py-2.5 text-sm focus:border-primary focus:outline-none"
+                  >
+                    <option value="">Private (just me)</option>
+                    {households.map((household) => (
+                      <option key={household.id} value={household.id}>
+                        Share with {household.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div className="flex gap-3 pt-2">
                 <Button

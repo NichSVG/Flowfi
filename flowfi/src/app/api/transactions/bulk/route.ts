@@ -2,6 +2,17 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
+async function ownsCategory(userId: string, categoryId: string): Promise<boolean> {
+  const category = await prisma.category.findFirst({
+    where: {
+      id: categoryId,
+      OR: [{ userId }, { isDefault: true, userId: null }],
+    },
+    select: { id: true },
+  });
+  return Boolean(category);
+}
+
 export async function PATCH(req: Request) {
   try {
     const session = await auth();
@@ -9,12 +20,20 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const userId = session.user.id;
     const body = await req.json();
     const { ids, categoryId, fromCategoryId, newCategoryId, month } = body;
 
     if (fromCategoryId && newCategoryId) {
+      if (
+        !(await ownsCategory(userId, fromCategoryId)) ||
+        !(await ownsCategory(userId, newCategoryId))
+      ) {
+        return NextResponse.json({ error: "Invalid category" }, { status: 400 });
+      }
+
       const where: any = {
-        userId: session.user.id,
+        userId,
         categoryId: fromCategoryId,
         type: "expense",
       };
@@ -38,10 +57,16 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "No transaction IDs provided" }, { status: 400 });
     }
 
+    if (categoryId !== undefined) {
+      if (typeof categoryId !== "string" || !(await ownsCategory(userId, categoryId))) {
+        return NextResponse.json({ error: "Invalid category" }, { status: 400 });
+      }
+    }
+
     const result = await prisma.transaction.updateMany({
       where: {
         id: { in: ids },
-        userId: session.user.id,
+        userId,
       },
       data: {
         categoryId,

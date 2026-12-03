@@ -17,6 +17,7 @@ interface Goal {
   icon: string | null;
   color: string | null;
   status: string;
+  householdId?: string | null;
 }
 
 interface GoalsResponse {
@@ -43,11 +44,14 @@ export default function GoalsPage() {
     unallocatedSavings: 0,
   });
 
+  const [households, setHouseholds] = useState<Array<{ id: string; name: string }>>([]);
+
   const [formData, setFormData] = useState({
     name: "",
     description: "",
     targetAmount: "",
     deadline: "",
+    householdId: "",
   });
 
   useEffect(() => {
@@ -56,7 +60,23 @@ export default function GoalsPage() {
 
   async function fetchGoals() {
     try {
-      const res = await fetch("/api/goals");
+      const [res, householdsRes] = await Promise.all([
+        fetch("/api/goals"),
+        fetch("/api/households"),
+      ]);
+      if (householdsRes.ok) {
+        const data = await householdsRes.json();
+        setHouseholds(
+          Array.isArray(data.households)
+            ? data.households.map(
+                (membership: { household: { id: string; name: string } }) => ({
+                  id: membership.household.id,
+                  name: membership.household.name,
+                })
+              )
+            : []
+        );
+      }
       if (res.ok) {
         const data: GoalsResponse = await res.json();
         setGoals(Array.isArray(data.goals) ? data.goals : []);
@@ -100,6 +120,7 @@ export default function GoalsPage() {
           description: formData.description || null,
           targetAmount: parseFloat(formData.targetAmount),
           deadline: formData.deadline || null,
+          householdId: formData.householdId || null,
         }),
       });
 
@@ -147,7 +168,7 @@ export default function GoalsPage() {
   };
 
   const resetForm = () => {
-    setFormData({ name: "", description: "", targetAmount: "", deadline: "" });
+    setFormData({ name: "", description: "", targetAmount: "", deadline: "", householdId: "" });
   };
 
   if (loading) {
@@ -225,7 +246,14 @@ export default function GoalsPage() {
                         <Target className="h-5 w-5" style={{ color: goal.color || "#6366f1" }} />
                       </div>
                       <div>
-                        <h3 className="font-medium">{goal.name}</h3>
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-medium">{goal.name}</h3>
+                          {goal.householdId && (
+                            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+                              Shared
+                            </span>
+                          )}
+                        </div>
                         {goal.description && (
                           <p className="text-xs text-muted-foreground">{goal.description}</p>
                         )}
@@ -341,6 +369,26 @@ export default function GoalsPage() {
                 value={formData.deadline}
                 onChange={(e) => setFormData({ ...formData, deadline: e.target.value })}
               />
+
+              {households.length > 0 && (
+                <div>
+                  <label className="mb-2 block text-sm font-medium">Visibility</label>
+                  <select
+                    value={formData.householdId}
+                    onChange={(e) =>
+                      setFormData({ ...formData, householdId: e.target.value })
+                    }
+                    className="w-full rounded-lg border border-border bg-background px-4 py-2.5 text-sm focus:border-primary focus:outline-none"
+                  >
+                    <option value="">Private (just me)</option>
+                    {households.map((household) => (
+                      <option key={household.id} value={household.id}>
+                        Share with {household.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div className="flex gap-3 pt-2">
                 <Button

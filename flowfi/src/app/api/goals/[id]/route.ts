@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { parseNonNegativeAmount } from "@/lib/security";
 
 export async function PATCH(
   req: Request,
@@ -16,6 +17,14 @@ export async function PATCH(
     const body = await req.json();
     const { currentAmount } = body;
 
+    const parsedAmount = parseNonNegativeAmount(currentAmount);
+    if (parsedAmount === null) {
+      return NextResponse.json(
+        { error: "A valid non-negative amount is required" },
+        { status: 400 }
+      );
+    }
+
     const goal = await prisma.goal.findFirst({
       where: { id, userId: session.user.id },
     });
@@ -27,8 +36,8 @@ export async function PATCH(
     const updated = await prisma.goal.update({
       where: { id },
       data: {
-        currentAmount: parseFloat(currentAmount),
-        status: parseFloat(currentAmount) >= Number(goal.targetAmount) ? "completed" : "active",
+        currentAmount: parsedAmount,
+        status: parsedAmount >= Number(goal.targetAmount) ? "completed" : "active",
       },
     });
 

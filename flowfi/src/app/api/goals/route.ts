@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { addXp, checkAchievements, XP_REWARDS, ensureUserStats } from "@/lib/gamification";
+import { getMembership } from "@/lib/access";
 
 export async function GET(req: Request) {
   try {
@@ -11,9 +12,19 @@ export async function GET(req: Request) {
     }
 
     const userId = session.user.id;
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { activeHouseholdId: true },
+    });
+    const activeHouseholdId = user?.activeHouseholdId || null;
 
     const goals = await prisma.goal.findMany({
-      where: { userId },
+      where: {
+        OR: [
+          { userId },
+          ...(activeHouseholdId ? [{ householdId: activeHouseholdId }] : []),
+        ],
+      },
       orderBy: { createdAt: "desc" },
     });
 
@@ -58,13 +69,22 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { name, description, targetAmount, deadline, icon, color } = body;
+    const { name, description, targetAmount, deadline, icon, color, householdId } = body;
 
     if (!name || !targetAmount) {
       return NextResponse.json(
         { error: "Name and target amount are required" },
         { status: 400 }
       );
+    }
+
+    let resolvedHouseholdId: string | null = null;
+    if (typeof householdId === "string" && householdId) {
+      const membership = await getMembership(session.user.id, householdId);
+      if (!membership) {
+        return NextResponse.json({ error: "Invalid household" }, { status: 403 });
+      }
+      resolvedHouseholdId = householdId;
     }
 
     const goal = await prisma.goal.create({
@@ -76,6 +96,7 @@ export async function POST(req: Request) {
         icon,
         color,
         userId: session.user.id,
+        householdId: resolvedHouseholdId,
       },
     });
 

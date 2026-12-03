@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getNetWorth } from "@/lib/wallets";
 
 // Vibrant, distinct colors for pie chart slices
 const CHART_COLORS = [
@@ -308,8 +309,14 @@ export async function GET(req: Request) {
     const currentMonthKey = `${targetDate.getFullYear()}-${String(targetDate.getMonth() + 1).padStart(2, "0")}`;
     const currentMonthIndex = monthsList.indexOf(currentMonthKey);
 
+    const netWorthSummary = await getNetWorth(userId);
+
     return NextResponse.json({
       balance,
+      netWorth: netWorthSummary.netWorth,
+      totalAssets: netWorthSummary.assets,
+      totalLiabilities: netWorthSummary.liabilities,
+      walletCount: netWorthSummary.wallets.filter((wallet) => !wallet.isArchived).length,
       monthlyIncome,
       monthlyExpenses,
       savingsRate,

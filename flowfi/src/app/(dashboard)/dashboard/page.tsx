@@ -4,7 +4,6 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { CATEGORY_KEYWORDS } from "@/lib/category-keywords";
 import { extractMerchantName } from "@/lib/merchant-search";
 import {
-  DollarSign,
   TrendingUp,
   TrendingDown,
   PiggyBank,
@@ -17,6 +16,7 @@ import {
   ChevronDown,
   CheckSquare,
   Square,
+  Wallet,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -64,6 +64,10 @@ interface SpendingCategory {
 
 interface DashboardData {
   balance: number;
+  netWorth: number;
+  totalAssets: number;
+  totalLiabilities: number;
+  walletCount: number;
   monthlyIncome: number;
   monthlyExpenses: number;
   savingsRate: number;
@@ -89,6 +93,10 @@ interface Category {
 
 const emptyData: DashboardData = {
   balance: 0,
+  netWorth: 0,
+  totalAssets: 0,
+  totalLiabilities: 0,
+  walletCount: 0,
   monthlyIncome: 0,
   monthlyExpenses: 0,
   savingsRate: 0,
@@ -374,12 +382,15 @@ export default function DashboardPage() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Total Balance</p>
-                <p className="text-2xl font-bold">{format(data.balance)}</p>
+                <p className="text-sm text-muted-foreground">Net Worth</p>
+                <p className="text-2xl font-bold">{format(data.netWorth)}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {format(data.totalAssets)} assets · {format(data.totalLiabilities)} debt
+                </p>
               </div>
-              <div className="rounded-full bg-primary/10 p-3">
-                <DollarSign className="h-5 w-5 text-primary" />
-              </div>
+              <Link href="/accounts" className="rounded-full bg-primary/10 p-3">
+                <Wallet className="h-5 w-5 text-primary" />
+              </Link>
             </div>
           </CardContent>
         </Card>

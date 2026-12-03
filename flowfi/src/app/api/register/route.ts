@@ -2,17 +2,43 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/categories";
+import { ensureAccessGrant } from "@/lib/access-grants";
+import {
+  getClientIp,
+  isValidPassword,
+  MIN_PASSWORD_LENGTH,
+  normalizeEmail,
+  rateLimit,
+  rateLimitResponse,
+  sanitizeText,
+} from "@/lib/security";
 
 export async function POST(req: Request) {
   try {
-    const { name, email, password } = await req.json();
+    if (!rateLimit(`register:${getClientIp(req)}`, 5, 10 * 60 * 1000).ok) {
+      return rateLimitResponse(600);
+    }
 
-    if (!email || !password) {
+    const { name, email: rawEmail, password } = await req.json();
+
+    const email = normalizeEmail(rawEmail);
+    if (!email) {
       return NextResponse.json(
-        { error: "Email and password are required" },
+        { error: "A valid email address is required" },
         { status: 400 }
       );
     }
+
+    if (!isValidPassword(password)) {
+      return NextResponse.json(
+        {
+          error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters`,
+        },
+        { status: 400 }
+      );
+    }
+
+    const displayName = sanitizeText(name, 80) || email.split("@")[0];
 
     const existingUser = await prisma.user.findUnique({
       where: { email },
@@ -29,7 +55,7 @@ export async function POST(req: Request) {
 
     const user = await prisma.user.create({
       data: {
-        name: name || email.split("@")[0],
+        name: displayName,
         email,
         password: hashedPassword,
       },
@@ -87,6 +113,12 @@ export async function POST(req: Request) {
           })),
         });
       }
+    }
+
+    try {
+      await ensureAccessGrant(user.id);
+    } catch (grantError) {
+      console.error("Error creating access grant:", grantError);
     }
 
     return NextResponse.json(

@@ -21,6 +21,7 @@ interface Budget {
   period: string;
   startDate: string;
   categoryId: string;
+  householdId: string | null;
   category: { name: string; color: string | null } | null;
   spent: number;
   currentPeriodStart: string;
@@ -50,10 +51,13 @@ export default function BudgetsPage() {
   const [hasNextMonth, setHasNextMonth] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
 
+  const [households, setHouseholds] = useState<Array<{ id: string; name: string }>>([]);
+
   const [formData, setFormData] = useState({
     categoryId: "",
     amount: "",
     period: "monthly",
+    householdId: "",
   });
 
   useEffect(() => {
@@ -63,9 +67,10 @@ export default function BudgetsPage() {
   async function fetchData(month?: string) {
     try {
       const url = month ? `/api/budgets?month=${month}` : "/api/budgets";
-      const [budgetsRes, catsRes] = await Promise.all([
+      const [budgetsRes, catsRes, householdsRes] = await Promise.all([
         fetch(url),
         fetch("/api/categories?type=expense&flat=true"),
+        fetch("/api/households"),
       ]);
 
       if (budgetsRes.ok) {
@@ -81,6 +86,20 @@ export default function BudgetsPage() {
       if (catsRes.ok) {
         const data = await catsRes.json();
         setCategories(Array.isArray(data) ? data : []);
+      }
+
+      if (householdsRes.ok) {
+        const data = await householdsRes.json();
+        setHouseholds(
+          Array.isArray(data.households)
+            ? data.households.map(
+                (membership: { household: { id: string; name: string } }) => ({
+                  id: membership.household.id,
+                  name: membership.household.name,
+                })
+              )
+            : []
+        );
       }
     } catch (error) {
       console.error("Failed to fetch data:", error);
@@ -131,6 +150,7 @@ export default function BudgetsPage() {
           categoryId: formData.categoryId,
           amount: parseFloat(formData.amount),
           period: formData.period,
+          householdId: formData.householdId || null,
         }),
       });
 
@@ -156,7 +176,7 @@ export default function BudgetsPage() {
   };
 
   const resetForm = () => {
-    setFormData({ categoryId: "", amount: "", period: "monthly" });
+    setFormData({ categoryId: "", amount: "", period: "monthly", householdId: "" });
   };
 
   if (loading) {
@@ -245,6 +265,11 @@ export default function BudgetsPage() {
                         style={{ backgroundColor: budget.category?.color || "#6b7280" }}
                       />
                       <h3 className="font-medium">{budget.category?.name || "Unknown"}</h3>
+                      {budget.householdId && (
+                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+                          Shared
+                        </span>
+                      )}
                     </div>
                     <div className="flex gap-1">
                       <button
@@ -351,6 +376,26 @@ export default function BudgetsPage() {
                   <option value="yearly">Yearly</option>
                 </select>
               </div>
+
+              {households.length > 0 && (
+                <div>
+                  <label className="mb-2 block text-sm font-medium">Visibility</label>
+                  <select
+                    value={formData.householdId}
+                    onChange={(e) =>
+                      setFormData({ ...formData, householdId: e.target.value })
+                    }
+                    className="w-full rounded-lg border border-border bg-background px-4 py-2.5 text-sm focus:border-primary focus:outline-none"
+                  >
+                    <option value="">Private (just me)</option>
+                    {households.map((household) => (
+                      <option key={household.id} value={household.id}>
+                        Share with {household.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div className="flex gap-3 pt-2">
                 <Button

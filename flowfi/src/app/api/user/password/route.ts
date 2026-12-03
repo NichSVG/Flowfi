@@ -2,12 +2,17 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
+import { isValidPassword, MIN_PASSWORD_LENGTH, rateLimit, rateLimitResponse } from "@/lib/security";
 
 export async function POST(req: Request) {
   try {
     const session = await auth();
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!rateLimit(`password:${session.user.id}`, 5, 10 * 60 * 1000).ok) {
+      return rateLimitResponse(600);
     }
 
     const { currentPassword, newPassword } = await req.json();
@@ -19,9 +24,11 @@ export async function POST(req: Request) {
       );
     }
 
-    if (newPassword.length < 6) {
+    if (!isValidPassword(newPassword)) {
       return NextResponse.json(
-        { error: "New password must be at least 6 characters" },
+        {
+          error: `New password must be at least ${MIN_PASSWORD_LENGTH} characters`,
+        },
         { status: 400 }
       );
     }
