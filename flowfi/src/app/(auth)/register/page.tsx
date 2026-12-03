@@ -5,9 +5,11 @@ import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Mail, Lock, User, Eye, EyeOff } from "lucide-react";
+import { useGoogleProvider } from "@/lib/use-google-provider";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const googleAvailable = useGoogleProvider();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -190,7 +192,7 @@ export default function RegisterPage() {
           </button>
         </form>
 
-        {process.env.NEXT_PUBLIC_GOOGLE_ENABLED === "true" && (
+        {googleAvailable && process.env.NEXT_PUBLIC_GOOGLE_ENABLED !== "false" && (
           <>
             <div className="my-6 flex items-center gap-3">
               <div className="h-px flex-1 bg-border" />

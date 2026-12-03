@@ -5,10 +5,12 @@ import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Mail, Lock, Eye, EyeOff } from "lucide-react";
+import { useGoogleProvider } from "@/lib/use-google-provider";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const googleAvailable = useGoogleProvider();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -135,7 +137,7 @@ function LoginForm() {
           </button>
         </form>
 
-        {process.env.NEXT_PUBLIC_GOOGLE_ENABLED === "true" && (
+        {googleAvailable && process.env.NEXT_PUBLIC_GOOGLE_ENABLED !== "false" && (
           <>
             <div className="my-6 flex items-center gap-3">
               <div className="h-px flex-1 bg-border" />
